@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ゼンマイと啓示</title>
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%; 
+            overflow: hidden; background-color: #fff;
+            font-family: "Helvetica Neue", Arial, "Hiragino Sans", sans-serif;
+        }
+
+        #bg-image {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('balloon_bg.png');
+            background-size: cover; background-position: center;
+            z-index: 1; transition: opacity 5s ease-in-out, filter 5s ease-in-out;
+        }
+
+        #ui-layer {
+            position: absolute; z-index: 10; top: 50%; right: 10%; transform: translateY(-50%);
+            display: flex; flex-direction: column; align-items: center;
+            transition: opacity 5s ease-in-out, filter 5s ease-in-out;
+        }
+
+        .input-panel {
+            background: rgba(255, 255, 255, 0.4); padding: 25px; border-radius: 15px;
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            text-align: center; width: 220px; box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+        }
+
+        input {
+            font-size: 28px; width: 100px; border: none; border-bottom: 1px solid #aaa;
+            background: transparent; text-align: center; outline: none; color: #444; font-weight: 300;
+        }
+
+        button {
+            margin-top: 25px; padding: 10px 35px; background: rgba(255, 255, 255, 0.8);
+            border: 1px solid #eee; border-radius: 20px; color: #888; font-size: 14px;
+            letter-spacing: 0.1em; cursor: pointer;
+        }
+
+        #revelation {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center;
+            z-index: 5; opacity: 0; text-align: center;
+            transition: opacity 4s ease-in 2.5s; padding: 0 10%; box-sizing: border-box;
+        }
+
+        .revelation-text { font-size: 22px; color: #444; line-height: 2.2; letter-spacing: 0.15em; font-weight: 300; }
+
+        /* ログ表示レイヤー：より読みやすく */
+        #log-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 100; background: rgba(255,255,255,0.95);
+            display: none; flex-direction: column; align-items: center;
+            padding-top: 60px; overflow-y: auto; opacity: 0; transition: opacity 0.5s;
+        }
+
+        .log-item {
+            width: 85%; margin-bottom: 25px; padding-bottom: 15px;
+            border-bottom: 1px solid #f0f0f0; text-align: left;
+            animation: floatUp 0.8s ease-out;
+        }
+
+        .log-date { font-size: 12px; color: #aaa; margin-bottom: 4px; }
+        .log-weight { font-size: 20px; color: #333; font-weight: 400; display: inline-block; width: 80px; }
+        .log-word { font-size: 13px; color: #666; margin-top: 5px; line-height: 1.5; }
+
+        /* ログボタン：明確なナビゲーション */
+        #log-trigger {
+            position: fixed; bottom: 30px; width: 100%; text-align: center;
+            z-index: 30; color: #999; font-size: 12px; letter-spacing: 0.3em;
+            cursor: pointer; opacity: 0.6; text-decoration: underline;
+        }
+
+        /* 閉じるボタン */
+        .close-btn {
+            position: fixed; top: 20px; right: 20px; font-size: 24px;
+            color: #999; cursor: pointer; padding: 10px;
+        }
+
+        .is-disappearing { opacity: 0 !important; filter: blur(30px) !important; pointer-events: none; }
+        .is-showing { opacity: 1 !important; display: flex !important; }
+    </style>
+</head>
+<body>
+
+    <div id="bg-image"></div>
+
+    <div id="ui-layer">
+        <div class="input-panel">
+            <p style="font-size: 12px; color: #777; margin-bottom: 12px;">今日の質量を刻む</p>
+            <input type="number" step="0.1" id="weight-input" placeholder="00.0"> 
+            <span style="font-size: 18px; color: #777;">kg</span><br>
+            <button onclick="startRitual()">OK</button>
+        </div>
+    </div>
+
+    <div id="revelation">
+        <div id="revelation-content" class="revelation-text"></div>
+    </div>
+
+    <div id="log-layer">
+        <div class="close-btn" onclick="closeLog()">×</div>
+        <h2 style="font-weight: 200; color: #666; letter-spacing: 0.4em; margin-bottom: 40px;">航跡図</h2>
+        <div id="log-list" style="width: 100%; display: flex; flex-direction: column; align-items: center;"></div>
+    </div>
+
+    <div id="log-trigger" onclick="openLog()">航跡図を見返す</div>
+
+    <script>
+        const words = [
+            "空は、ただそこにある。<br>あなたのゼンマイが、今日を光に変えた",
+            "重力は、あなたが歩んできた証。<br>今はただ、風に身をゆだねなさい",
+            "質量とは、魂の軌跡。<br>霧散の先に、本当のあなたがいます",
+            "静寂は、自分を取り戻すための聖域。<br>今日もお疲れ様でした",
+            "高度を上げるたび、<br>地上のノイズは静かな音楽に変わる",
+            "21文字の祈りが、<br>あなたの明日を軽やかにするでしょう",
+            "答えは、消えていく霧の向こう側に。<br>あなたは、すでに知っています"
+        ];
+
+        let currentWord = "";
+
+        window.onload = function() {
+            const today = new Date();
+            const index = (today.getFullYear() + today.getMonth() + today.getDate()) % words.length;
+            currentWord = words[index];
+            document.getElementById('revelation-content').innerHTML = currentWord;
+        };
+
+        function startRitual() {
+            const weight = document.getElementById('weight-input').value;
+            if(!weight) return;
+            saveLog(weight, currentWord);
+            document.getElementById('bg-image').classList.add('is-disappearing');
+            document.getElementById('ui-layer').classList.add('is-disappearing');
+            document.getElementById('revelation').classList.add('is-showing');
+        }
+
+        function saveLog(weight, word) {
+            const today = new Date();
+            const dateStr = (today.getMonth() + 1) + "/" + today.getDate();
+            let logs = JSON.parse(localStorage.getItem('zenmai_logs') || '[]');
+            logs.unshift({ date: dateStr, weight: weight, word: word });
+            localStorage.setItem('zenmai_logs', JSON.stringify(logs.slice(0, 30)));
+        }
+
+        function openLog() {
+            const logs = JSON.parse(localStorage.getItem('zenmai_logs') || '[]');
+            const list = document.getElementById('log-list');
+            if(logs.length === 0) {
+                list.innerHTML = "<p style='color:#ccc;'>まだ航跡はありません</p>";
+            } else {
+                list.innerHTML = logs.map(l => `
+                    <div class="log-item">
+                        <div class="log-date">${l.date}</div>
+                        <div>
+                            <span class="log-weight">${l.weight}<small style="font-size:12px; font-weight:200;"> kg</small></span>
+                        </div>
+                        <div class="log-word">${l.word.replace('<br>', ' ')}</div>
+                    </div>
+                `).join('');
+            }
+            document.getElementById('log-layer').classList.add('is-showing');
+        }
+
+        function closeLog() {
+            document.getElementById('log-layer').classList.remove('is-showing');
+        }
+    </script>
+</body>
+</html>
